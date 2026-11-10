@@ -5,6 +5,7 @@ for uploading pastes where the server has zero knowledge of the content.
 """
 
 import base64
+import hashlib
 import json
 import secrets
 import zlib
@@ -13,8 +14,6 @@ from typing import Any
 import base58
 import requests
 from Cryptodome.Cipher import AES
-from Cryptodome.Hash import HMAC, SHA256
-from Cryptodome.Protocol.KDF import PBKDF2
 from loguru import logger
 
 from app.utils import http
@@ -37,16 +36,7 @@ def _build_paste_payload(text: str) -> tuple[dict[str, Any], str]:
     iv = secrets.token_bytes(16)
     kdf_salt = secrets.token_bytes(8)
 
-    def _hmac_sha256(password: bytes, salt: bytes) -> bytes:
-        return HMAC.new(password, salt, SHA256).digest()
-
-    key = PBKDF2(
-        paste_key,  # type: ignore[arg-type]
-        kdf_salt,
-        dkLen=32,
-        count=_KDF_ITERATIONS,
-        prf=_hmac_sha256,  # type: ignore[arg-type]
-    )
+    key = hashlib.pbkdf2_hmac("sha256", paste_key, kdf_salt, _KDF_ITERATIONS, dklen=32)
 
     adata: list[Any] = [
         [
